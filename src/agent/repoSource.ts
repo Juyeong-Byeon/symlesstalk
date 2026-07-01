@@ -34,6 +34,7 @@ export interface SearchOptions {
 function walk(dir: string, out: string[]): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (IGNORE.has(entry.name)) continue;
+    if (entry.isSymbolicLink()) continue; // 심볼릭 링크는 아예 따라가지 않음
     const abs = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(abs, out);
     else if (TEXT_EXT.has(path.extname(entry.name))) out.push(abs);
@@ -41,11 +42,22 @@ function walk(dir: string, out: string[]): string[] {
   return out;
 }
 
+function within(root: string, target: string): boolean {
+  return target === root || target.startsWith(root + path.sep);
+}
+
 function jail(repo: RepoConfig, abs: string): string {
   const rp = repoPath(repo);
   const resolved = path.resolve(abs);
-  if (resolved !== rp && !resolved.startsWith(rp + path.sep)) {
+  // 1차: 문자열 경계 검사
+  if (!within(rp, resolved)) {
     throw new Error('RepoSource: 경로 탈옥(jail) 차단 ' + abs);
+  }
+  // 2차: 심볼릭 링크 실경로 검사 (문자열 검사만으로는 symlink 탈옥을 못 막음)
+  const realRoot = fs.realpathSync(rp);
+  const realTarget = fs.realpathSync(resolved);
+  if (!within(realRoot, realTarget)) {
+    throw new Error('RepoSource: 심볼릭 링크 탈옥(jail) 차단 ' + abs);
   }
   return resolved;
 }

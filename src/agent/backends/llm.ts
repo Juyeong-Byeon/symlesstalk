@@ -23,10 +23,10 @@ ${fenceUntrusted('user_message', message)}
 ${fenceUntrusted('screen_context', JSON.stringify(context))}
 
 [레포에서 뽑은 근거 라인]
-${ev}
+${fenceUntrusted('repo_evidence', ev)}
 
 [근거 스니펫]
-${snip}
+${fenceUntrusted('repo_snippets', snip)}
 
 반드시 아래 JSON "한 개"만 출력하라. 다른 텍스트 금지.
 {"candidate":{"file":"<상대경로>","line":<숫자>},"confidence":<0.0~1.0>,"severity":"P1|P2|P3","whyEng":"<엔지니어용, 근거 file:line 포함, 후보>","whyEasy":"<비개발자용, 비유/안심 톤>"}`;
@@ -88,28 +88,40 @@ export interface RunOptions {
   timeoutMs?: number;
 }
 
+const MAX_OUTPUT = 512 * 1024; // 폭주 CLI 출력에 대한 메모리 상한(문자열 누적 캡)
+
 export function run(cmd: string, args: string[], opts: RunOptions = {}): Promise<string> {
   const { input, cwd, timeoutMs = 45000 } = opts;
   return new Promise<string>((resolve, reject) => {
     const child = spawn(cmd, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
+    let settled = false;
+    const finish = (fn: () => void): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn();
+    };
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      reject(new Error(`${cmd} timeout ${String(timeoutMs)}ms`));
+      finish(() => reject(new Error(`${cmd} timeout ${String(timeoutMs)}ms`)));
     }, timeoutMs);
-    child.stdout.on('data', (d: Buffer) => (out += d.toString()));
-    child.stderr.on('data', (d: Buffer) => (err += d.toString()));
-    child.on('error', (e: Error) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.on('close', (code: number | null) => {
-      clearTimeout(timer);
-      if (code !== 0) reject(new Error(`${cmd} exit ${String(code)}: ${err.slice(0, 300)}`));
-      else resolve(out);
-    });
+    const cap = (buf: string, d: Buffer): string =>
+      buf.length >= MAX_OUTPUT ? buf : buf + d.toString();
+    child.stdout.on('data', (d: Buffer) => (out = cap(out, d)));
+    child.stderr.on('data', (d: Buffer) => (err = cap(err, d)));
+    child.on('error', (e: Error) => finish(() => reject(e)));
+    child.on('close', (code: number | null) =>
+      finish(() =>
+        code !== 0
+          ? reject(new Error(`${cmd} exit ${String(code)}: ${err.slice(0, 300)}`))
+          : resolve(out),
+      ),
+    );
     if (input !== undefined) {
+      // 자식이 인증 실패 등으로 stdin을 먼저 닫으면 EPIPE가 unhandled 되지 않게 흡수.
+      child.stdin.on('error', () => undefined);
       child.stdin.write(input);
       child.stdin.end();
     }

@@ -13,9 +13,11 @@ const repo: RepoConfig = { name: 'orders-api', path: 'sample-repo', kind: 'be', 
 
 let server: Server;
 let base: string;
+let ticketDir: string;
 
 beforeAll(async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-srv-'));
+  ticketDir = dir;
   const app = createApp({
     repo,
     backend: stubBackend,
@@ -79,6 +81,22 @@ describe('POST /api/report (human-confirm gate + dedupe)', () => {
     expect(a.deduped).toBe(false);
     expect(b.deduped).toBe(true);
     expect(b.id).toBe(a.id);
+  });
+
+  it('drops a client-supplied candidate that does not exist in the repo', async () => {
+    const res = await fetch(`${base}/api/report`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...payload,
+        errorSignature: 'ghost-case',
+        candidate: { file: 'ghost.js', line: 999 }, // 존재하지 않는 file:line
+        confirmedByUser: true,
+      }),
+    });
+    const r = (await res.json()) as { id: string };
+    const md = fs.readFileSync(path.join(ticketDir, `${r.id}.md`), 'utf8');
+    expect(md).not.toContain('ghost.js'); // 검증 실패 후보는 티켓에 실리지 않음
   });
 });
 

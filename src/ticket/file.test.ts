@@ -44,4 +44,15 @@ describe('createFileTicketProvider', () => {
       /사람 확인|HUMAN_CONFIRM/,
     );
   });
+
+  it('assigns distinct ids under concurrent submits (no lost update)', async () => {
+    const p = createFileTicketProvider(dir);
+    const results = await Promise.all([
+      p.createTicket(req({ dedupeHash: 'c1' })),
+      p.createTicket(req({ dedupeHash: 'c2' })),
+      p.createTicket(req({ dedupeHash: 'c3' })),
+    ]);
+    const ids = new Set(results.map((r) => r.id));
+    expect(ids.size).toBe(3); // 동시 3건 → 서로 다른 ID
+  });
 });

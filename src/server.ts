@@ -9,7 +9,7 @@ import { fetchOrders } from '../sample-repo/order_service.js';
 import { config, repoPath } from './config.ts';
 import { resolveBackend } from './agent/backends/index.ts';
 import { createTicketProvider, computeDedupeHash } from './ticket/index.ts';
-import { runDiagnosis, renderDiagnosis } from './agent/orchestrator.ts';
+import { runDiagnosis, renderDiagnosis, validateCandidate } from './agent/orchestrator.ts';
 import { HumanConfirmRequiredError } from './security/sanitize.ts';
 import type { RepoConfig } from './config.ts';
 import type {
@@ -89,7 +89,15 @@ async function handleChat(deps: ServerDeps, req: Request, res: Response): Promis
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
+
+  // 클라이언트가 스트림 도중 연결을 끊으면 이후 write를 멈춘다(끊긴 소켓에 write 방지).
+  // 주의: req 'close'는 요청 바디 소비 직후에도 발화하므로, 응답(res) close로 이탈을 감지한다.
+  let aborted = false;
+  res.on('close', () => {
+    if (!res.writableEnded) aborted = true;
+  });
   const send = (obj: unknown): void => {
+    if (aborted || res.writableEnded) return;
     res.write(`data: ${JSON.stringify(obj)}\n\n`);
   };
 
@@ -99,9 +107,8 @@ async function handleChat(deps: ServerDeps, req: Request, res: Response): Promis
     '관련 서버 코드 탐색 중',
     '원인 후보 좁히는 중',
   ];
-  for (const text of steps) send({ type: 'step', text });
-
   try {
+    for (const text of steps) send({ type: 'step', text });
     const diagnosis = await runDiagnosis(
       { backend: deps.backend, repo: deps.repo },
       { message, context },
@@ -111,7 +118,7 @@ async function handleChat(deps: ServerDeps, req: Request, res: Response): Promis
     send({ type: 'error', message: e instanceof Error ? e.message : '진단 실패' });
   }
   send({ type: 'done' });
-  res.end();
+  if (!res.writableEnded) res.end();
 }
 
 async function handleReport(deps: ServerDeps, req: Request, res: Response): Promise<void> {
@@ -120,7 +127,10 @@ async function handleReport(deps: ServerDeps, req: Request, res: Response): Prom
   const severity = str(body?.['severity']) || 'P3';
   const errorSignature = str(body?.['errorSignature']);
   const context = parseContext(body?.['context']);
-  const candidate = parseCandidate(body?.['candidate']);
+  // 클라이언트가 준 candidate는 신뢰 불가 → write 경계에서 실존 여부 재검증(chat 경로와 동일 게이트).
+  const rawCandidate = parseCandidate(body?.['candidate']);
+  const candidate =
+    rawCandidate && validateCandidate(deps.repo, rawCandidate) ? rawCandidate : null;
   const confirmedByUser = body?.['confirmedByUser'] === true;
 
   const dedupeHash = computeDedupeHash({

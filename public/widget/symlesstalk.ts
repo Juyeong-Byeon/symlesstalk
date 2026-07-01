@@ -34,18 +34,25 @@ function installCapture(): void {
 
   const origFetch = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const res = await origFetch(input, init);
-    if (res.status >= 400) {
-      const url =
-        typeof input === 'string' ? input : input instanceof Request ? input.url : input.toString();
-      ring(failedRequests, {
-        method: (init?.method ?? 'GET').toUpperCase(),
-        url,
-        status: res.status,
-        requestId: res.headers.get('x-request-id') ?? undefined,
-      });
+    const url =
+      typeof input === 'string' ? input : input instanceof Request ? input.url : input.toString();
+    const method = (init?.method ?? 'GET').toUpperCase();
+    try {
+      const res = await origFetch(input, init);
+      if (res.status >= 400) {
+        ring(failedRequests, {
+          method,
+          url,
+          status: res.status,
+          requestId: res.headers.get('x-request-id') ?? undefined,
+        });
+      }
+      return res;
+    } catch (e) {
+      // 네트워크/CORS 오류로 reject된 요청도 컨텍스트에 남긴다(status 0).
+      ring(failedRequests, { method, url, status: 0 });
+      throw e;
     }
-    return res;
   };
 }
 
@@ -202,7 +209,8 @@ class Widget {
   }
 
   private addBot(text: string): HTMLElement {
-    const el = h('div', { class: 'msg bot' }, text);
+    const el = h('div', { class: 'msg bot' });
+    el.textContent = text; // 항상 텍스트로(코드/LLM 유래 문자열의 HTML 실행 차단)
     this.thread.appendChild(el);
     this.thread.scrollTop = this.thread.scrollHeight;
     return el;
@@ -287,9 +295,14 @@ class Widget {
         '⚠ 확정 아님 · 가장 그럴듯한 원인 후보예요 (서버 로그 req-id로 확인 필요)',
       ),
     );
-    box.appendChild(h('div', {}, rendered));
-    if (d.candidate)
-      box.appendChild(h('div', { class: 'ev' }, `${d.candidate.file}:${String(d.candidate.line)}`));
+    const body = h('div', {});
+    body.textContent = rendered; // LLM 유래 문자열 → 텍스트로만(HTML 실행 차단)
+    box.appendChild(body);
+    if (d.candidate) {
+      const ev = h('div', { class: 'ev' });
+      ev.textContent = `${d.candidate.file}:${String(d.candidate.line)}`;
+      box.appendChild(ev);
+    }
     const cta = h('div', { class: 'cta' });
     const rep = h('button', { class: 'rep' }, '🎫 리포트');
     const no = h('button', { class: 'no' }, '🙋 담당자 연결');

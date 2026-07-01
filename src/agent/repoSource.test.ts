@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { search, readAround, RISK_PATTERNS } from './repoSource.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { search, readAround, lineExists, RISK_PATTERNS } from './repoSource.ts';
 import type { RepoConfig } from '../config.ts';
 
 const repo: RepoConfig = {
@@ -40,5 +43,19 @@ describe('readAround', () => {
 
   it('blocks path traversal out of the repo (jail)', () => {
     expect(() => readAround(repo, '../../../../etc/passwd', 1)).toThrow(/탈옥|jail/);
+  });
+
+  it('blocks a symlink that escapes the repo (realpath jail)', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-repo-'));
+    const secret = fs.mkdtempSync(path.join(os.tmpdir(), 'slt-secret-'));
+    fs.writeFileSync(path.join(dir, 'ok.js'), 'const a = 1;\n');
+    fs.writeFileSync(path.join(secret, 'passwd.js'), 'SECRETDATA;\n');
+    fs.symlinkSync(path.join(secret, 'passwd.js'), path.join(dir, 'evil.js'));
+    const r: RepoConfig = { name: 'tmp', path: dir, kind: 'be', deployedSha: 'x' };
+
+    expect(lineExists(r, 'ok.js', 1)).toBe(true);
+    expect(lineExists(r, 'evil.js', 1)).toBe(false); // symlink 대상은 repo 밖 → 차단
+    expect(() => readAround(r, 'evil.js', 1)).toThrow(/탈옥|jail/);
+    expect(search(r, ['SECRETDATA'])).toHaveLength(0); // walk가 symlink를 건너뜀
   });
 });

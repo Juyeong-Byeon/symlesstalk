@@ -17,6 +17,7 @@ describe('buildPrompt', () => {
     const p = buildPrompt(input);
     expect(p).toContain('UNTRUSTED:user_message');
     expect(p).toContain('UNTRUSTED:screen_context');
+    expect(p).toContain('UNTRUSTED:repo_evidence'); // 레포 소스도 신뢰불가로 격리
     expect(p).toContain('order_service.js:14');
     expect(p).toContain('candidate');
     // 인젝션 문구는 fence 안에 데이터로만 존재

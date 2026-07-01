@@ -17,11 +17,13 @@ function loadIndex(indexPath: string): Index {
 
 export function createFileTicketProvider(dir: string): TicketProvider {
   const indexPath = path.join(dir, 'index.json');
+  // read-modify-write(index.json)를 프로세스 내에서 직렬화해 동시 요청의 ID 충돌/lost-update 방지.
+  let queue: Promise<unknown> = Promise.resolve();
+
   return {
     name: 'file',
     createTicket(reqTicket: TicketRequest): Promise<TicketResult> {
-      // Promise 체인 안에서 실행해 동기 throw(사람 확인 게이트)도 rejection으로 전달.
-      return Promise.resolve().then((): TicketResult => {
+      const run = queue.then((): TicketResult => {
         requireHumanConfirm(reqTicket); // write 게이트
         fs.mkdirSync(dir, { recursive: true });
         const index = loadIndex(indexPath);
@@ -35,6 +37,12 @@ export function createFileTicketProvider(dir: string): TicketProvider {
         fs.writeFileSync(indexPath, JSON.stringify(index, null, 2));
         return { ...rec, deduped: false, provider: 'file' };
       });
+      // 다음 작업은 이 작업 완료(성공/실패 무관) 후 실행. 게이트 rejection은 호출자에게만 전달.
+      queue = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
     },
   };
 }
