@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>사내 어드민 (데모)</title>
+    <style>
+      body {
+        font-family: -apple-system, 'Apple SD Gothic Neo', sans-serif;
+        background: #f5f6f8;
+        color: #1a1d24;
+        margin: 0;
+        padding: 40px;
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 14px;
+        padding: 28px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      p.sub {
+        color: #6b7280;
+        margin: 0 0 20px;
+        font-size: 14px;
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      input,
+      button {
+        font-size: 14px;
+      }
+      input {
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      button {
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      .result {
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px;
+        min-height: 60px;
+        font-size: 14px;
+      }
+      .err {
+        color: #b91c1c;
+        background: #fef2f2;
+        border-color: #fecaca;
+      }
+      .hint {
+        margin-top: 18px;
+        font-size: 13px;
+        color: #9ca3af;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid #f0f0f0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>주문 관리 (사내 어드민)</h1>
+      <p class="sub">데모 화면입니다. 상태값을 비우고 조회하면 실제로 500 에러가 납니다.</p>
+      <div class="bar">
+        <input id="status" placeholder="상태 (paid / shipped / 비우면 버그)" value="" />
+        <button id="load">주문 목록 불러오기</button>
+      </div>
+      <div id="result" class="result">상태를 입력하고 조회해보세요.</div>
+      <p class="hint">
+        문제가 생기면 우하단 💬 버블을 눌러 Symlesstalk에게 물어보세요. 화면 정보(실패 요청 · req-id
+        · 콘솔 에러)가 자동 첨부됩니다.
+      </p>
+    </div>
+
+    <!-- Symlesstalk 위젯: 이 한 줄이 설치의 전부 -->
+    <script src="/widget/symlesstalk.js"></script>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      $('load').addEventListener('click', async () => {
+        const status = $('status').value;
+        const box = $('result');
+        box.className = 'result';
+        box.textContent = '불러오는 중…';
+        try {
+          const res = await fetch('/api/orders?status=' + encodeURIComponent(status));
+          const body = await res.json();
+          if (!res.ok) {
+            console.error('주문 목록 로딩 실패', body);
+            box.className = 'result err';
+            box.textContent =
+              '주문 목록을 불러오지 못했습니다. (요청 ID: ' + (body.requestId || '?') + ')';
+            return;
+          }
+          const rows = (body.orders || [])
+            .map((o) => `<tr><td>#${o.id}</td><td>${o.status}</td><td>${o.amount}원</td></tr>`)
+            .join('');
+          box.innerHTML = `<b>${body.count}건</b><table><tr><th>ID</th><th>상태</th><th>금액</th></tr>${rows}</table>`;
+        } catch (e) {
+          console.error('네트워크 오류', e);
+          box.className = 'result err';
+          box.textContent = '네트워크 오류가 발생했습니다.';
+        }
+      });
+    </script>
+  </body>
+</html>

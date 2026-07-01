@@ -1,0 +1,18 @@
+# Symlesstalk MVP — 단일 게이트웨이 서비스(데모).
+# 운영 확장 시: agent-worker 풀 분리 + redis 큐 + postgres + repo-sync(별도 서비스).
+services:
+  gateway:
+    build: .
+    ports:
+      - '4000:4000'
+    environment:
+      AGENT_BACKEND: ${AGENT_BACKEND:-stub} # stub | claude | codex | auto
+      TICKET_PROVIDER: ${TICKET_PROVIDER:-file} # file | github
+      GITHUB_REPO: ${GITHUB_REPO:-}
+    volumes:
+      # 진단 대상 레포를 read-only로 마운트 (레포 어그노스틱). 데모는 동봉 sample-repo 사용.
+      # - /path/to/target-repo:/app/sample-repo:ro
+      # 에이전트 CLI 인증 주입 예시 (claude/codex 사용 시):
+      # - ~/.claude:/root/.claude:ro
+      # - ~/.codex:/root/.codex:ro
+      - ./tickets:/app/tickets

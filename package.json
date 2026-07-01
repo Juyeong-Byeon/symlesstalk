@@ -1,0 +1,40 @@
+{
+  "name": "symlesstalk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "사내 전용 코드 연결형 상담 에이전트 (channel-talk UX). MVP.",
+  "scripts": {
+    "build:widget": "esbuild public/widget/symlesstalk.ts --bundle --format=iife --outfile=public/widget/symlesstalk.js --log-level=warning",
+    "prestart": "npm run build:widget",
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.10.0",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.5.0",
+    "esbuild": "^0.23.1",
+    "eslint": "^9.10.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.3.3",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.2",
+    "typescript-eslint": "^8.5.0",
+    "vitest": "^2.1.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

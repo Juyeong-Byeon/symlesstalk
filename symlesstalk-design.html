@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Symlesstalk — 코드를 읽는 사내용 채널톡</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12151c; --card:#161a23; --line:#222838;
+    --ink:#e8ecf4; --sub:#9aa4b8; --dim:#6b7488;
+    --acc:#6d8bff; --acc2:#8b6dff; --good:#3ecf8e; --warn:#ffb454; --bad:#ff6b6b;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Apple SD Gothic Neo","Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--acc);text-decoration:none}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace}
+
+  /* HERO */
+  header.hero{
+    padding:88px 0 64px; text-align:center;
+    background:radial-gradient(1200px 500px at 50% -10%, rgba(109,139,255,.18), transparent 60%);
+    border-bottom:1px solid var(--line);
+  }
+  .badge{display:inline-block;font-size:13px;color:var(--acc);background:rgba(109,139,255,.12);
+    border:1px solid rgba(109,139,255,.35);padding:6px 14px;border-radius:999px;margin-bottom:22px;font-weight:600}
+  h1{font-size:46px;line-height:1.2;letter-spacing:-1px;font-weight:800}
+  h1 .grad{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{max-width:680px;margin:20px auto 0;color:var(--sub);font-size:18px}
+  .hint{margin-top:34px;color:var(--dim);font-size:14px}
+  .hint b{color:var(--acc)}
+  .arrow{display:inline-block;animation:bob 1.6s infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+
+  /* SECTIONS */
+  section{padding:64px 0;border-bottom:1px solid var(--line)}
+  .kicker{font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--acc);text-transform:uppercase}
+  h2{font-size:30px;letter-spacing:-.5px;margin:8px 0 8px;font-weight:800}
+  .sec-sub{color:var(--sub);max-width:720px;margin-bottom:34px}
+
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:820px){.g2,.g3,.g4{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .card h3{font-size:17px;margin-bottom:8px;display:flex;align-items:center;gap:9px}
+  .card p{color:var(--sub);font-size:14.5px}
+  .num{width:26px;height:26px;border-radius:8px;background:rgba(109,139,255,.15);color:var(--acc);
+    display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+  .ico{font-size:20px}
+
+  .tag{display:inline-block;font-size:12px;color:var(--sub);background:#1c2130;border:1px solid var(--line);
+    padding:3px 9px;border-radius:7px;margin:3px 4px 0 0}
+  .tag.good{color:var(--good);border-color:rgba(62,207,142,.3);background:rgba(62,207,142,.08)}
+
+  /* FLOW */
+  .flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+  .step{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;position:relative}
+  .step .n{color:var(--acc);font-weight:800;font-size:13px}
+  .step h4{font-size:15px;margin:6px 0 5px}
+  .step p{color:var(--sub);font-size:13px}
+  .conn{align-self:center;color:var(--dim);padding:0 6px;font-size:20px}
+  @media(max-width:820px){.conn{transform:rotate(90deg)}}
+
+  /* ARCH DIAGRAM */
+  .arch{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+  .layer{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}
+  .node{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;font-size:14px;text-align:center}
+  .node b{display:block;font-size:14.5px}
+  .node small{color:var(--dim);font-size:12px}
+  .node.acc{border-color:rgba(109,139,255,.5);box-shadow:0 0 0 1px rgba(109,139,255,.2) inset}
+  .node.warn{border-color:rgba(255,180,84,.4)}
+  .down{text-align:center;color:var(--dim);font-size:20px;margin:2px 0}
+
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px}
+  td b{color:var(--ink)}
+  td .mono{color:var(--acc);font-size:13px}
+
+  .road{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  @media(max-width:820px){.road{grid-template-columns:1fr}}
+  .phase{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card)}
+  .phase .ph{font-size:12px;font-weight:700;letter-spacing:1px;color:var(--acc2)}
+  .phase h4{font-size:17px;margin:6px 0 12px}
+  .phase ul{list-style:none}
+  .phase li{color:var(--sub);font-size:13.5px;padding:5px 0 5px 20px;position:relative}
+  .phase li:before{content:"";position:absolute;left:0;top:11px;width:6px;height:6px;border-radius:50%;background:var(--acc)}
+
+  .decide{background:linear-gradient(135deg,rgba(109,139,255,.1),rgba(139,109,255,.06));
+    border:1px solid rgba(109,139,255,.3);border-radius:var(--radius);padding:24px}
+  .decide ol{margin-left:20px;color:var(--sub)}
+  .decide li{padding:6px 0}
+  .decide b{color:var(--ink)}
+
+  footer{padding:48px 0;text-align:center;color:var(--dim);font-size:13px}
+
+  /* ====== CHAT WIDGET (실제 동작) ====== */
+  #launcher{position:fixed;right:26px;bottom:26px;width:62px;height:62px;border-radius:50%;
+    background:linear-gradient(135deg,var(--acc),var(--acc2));border:none;cursor:pointer;z-index:9999;
+    box-shadow:0 12px 34px rgba(109,139,255,.45);display:grid;place-items:center;transition:transform .2s}
+  #launcher:hover{transform:scale(1.06)}
+  #launcher svg{width:28px;height:28px}
+  #launcher .ping{position:absolute;top:-3px;right:-3px;width:20px;height:20px;background:var(--bad);
+    border-radius:50%;border:2px solid var(--bg);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+
+  #panel{position:fixed;right:26px;bottom:100px;width:392px;max-width:calc(100vw - 36px);height:600px;max-height:calc(100vh - 130px);
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;z-index:9999;display:none;
+    flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.55);animation:rise .25s ease}
+  #panel.show{display:flex}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  .ph-head{padding:16px 18px;background:linear-gradient(135deg,rgba(109,139,255,.16),rgba(139,109,255,.1));
+    border-bottom:1px solid var(--line)}
+  .ph-head .top{display:flex;justify-content:space-between;align-items:center}
+  .ph-head .title{display:flex;align-items:center;gap:10px;font-weight:700}
+  .ph-head .dot{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good)}
+  .ph-head small{color:var(--sub);font-size:12.5px;display:block;margin-top:3px}
+  .close{background:none;border:none;color:var(--sub);font-size:20px;cursor:pointer;line-height:1}
+
+  .modes{display:flex;gap:6px;margin-top:12px;background:#0c0f15;border:1px solid var(--line);padding:4px;border-radius:10px}
+  .modes button{flex:1;background:none;border:none;color:var(--sub);font-size:12.5px;padding:7px;border-radius:7px;cursor:pointer;font-weight:600}
+  .modes button.on{background:var(--acc);color:#fff}
+
+  .ctx{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:#0e1117}
+  .ctx .cl{font-size:11px;color:var(--dim);width:100%;margin-bottom:1px}
+  .chip{font-size:11.5px;background:#1a1f2b;border:1px solid var(--line);color:var(--sub);padding:4px 9px;border-radius:7px;display:flex;align-items:center;gap:5px}
+  .chip.err{color:var(--bad);border-color:rgba(255,107,107,.3)}
+  .chip.x{cursor:pointer}
+
+  .thread{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .thread::-webkit-scrollbar{width:7px}.thread::-webkit-scrollbar-thumb{background:#262c3a;border-radius:9px}
+  .msg{max-width:88%;font-size:14px;line-height:1.6}
+  .msg.bot{align-self:flex-start}
+  .msg.me{align-self:flex-end}
+  .bubble{padding:11px 14px;border-radius:14px}
+  .bot .bubble{background:var(--card);border:1px solid var(--line);border-top-left-radius:4px}
+  .me .bubble{background:var(--acc);color:#fff;border-top-right-radius:4px}
+  .who{font-size:11px;color:var(--dim);margin-bottom:4px}
+
+  .qa{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px}
+  .qa button{font-size:12.5px;background:#161a23;border:1px solid var(--line);color:var(--acc);
+    padding:7px 11px;border-radius:9px;cursor:pointer}
+  .qa button:hover{border-color:var(--acc)}
+
+  .steps{display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--sub)}
+  .steps .s{display:flex;align-items:center;gap:8px;opacity:.4;transition:opacity .3s}
+  .steps .s.on{opacity:1;color:var(--ink)}
+  .steps .s .sp{width:14px;height:14px;border:2px solid var(--dim);border-top-color:var(--acc);border-radius:50%;animation:spin .7s linear infinite}
+  .steps .s.done .sp{border:none;color:var(--good)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .diag{margin-top:8px;border-top:1px dashed var(--line);padding-top:10px}
+  .diag .ev{font-family:ui-monospace,monospace;font-size:12px;color:var(--acc);background:#0c0f15;border:1px solid var(--line);padding:6px 9px;border-radius:7px;margin:7px 0;display:inline-block}
+  .conf{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin-top:6px}
+  .bar{flex:1;height:6px;background:#0c0f15;border-radius:9px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--good),var(--acc));width:0;transition:width .8s}
+  .sev{font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px}
+  .sev.high{color:var(--bad);background:rgba(255,107,107,.12)}
+
+  .report-cta{margin-top:10px;display:flex;gap:8px}
+  .report-cta button{flex:1;font-size:13px;font-weight:700;padding:10px;border-radius:10px;cursor:pointer;border:1px solid var(--line)}
+  .btn-rep{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:none}
+  .btn-no{background:#161a23;color:var(--sub)}
+
+  .composer{padding:12px;border-top:1px solid var(--line);display:flex;gap:8px;background:#0e1117}
+  .composer input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 13px;color:var(--ink);font-size:14px;outline:none}
+  .composer input:focus{border-color:var(--acc)}
+  .composer .send{background:var(--acc);border:none;width:42px;border-radius:11px;cursor:pointer;display:grid;place-items:center}
+  .composer .send svg{width:18px;height:18px}
+
+  /* report modal */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;display:none;place-items:center}
+  .modal-bg.show{display:grid}
+  .modal{width:400px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .modal h3{font-size:18px;margin-bottom:4px}
+  .modal small{color:var(--dim)}
+  .field{margin-top:14px}
+  .field label{font-size:12px;color:var(--dim);display:block;margin-bottom:5px}
+  .field input,.field select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 11px;color:var(--ink);font-size:13.5px}
+  .modal .acts{display:flex;gap:9px;margin-top:18px}
+  .modal .acts button{flex:1;padding:11px;border-radius:10px;font-weight:700;cursor:pointer;font-size:13.5px;border:1px solid var(--line)}
+  .ticketed{background:rgba(62,207,142,.1);border:1px solid rgba(62,207,142,.3);border-radius:10px;padding:11px;margin-top:8px;font-size:13px;color:var(--good)}
+  .ticketed a{color:var(--good);font-weight:700;text-decoration:underline}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="badge">사내 전용 · 코드 연결형 상담 에이전트</span>
+    <h1>화면의 문제를 <span class="grad">코드로 설명</span>하는<br>사내용 채널톡, <span class="grad">Symlesstalk</span></h1>
+    <p class="lede">비개발 구성원이 화면에서 이상을 발견하면 그 자리에서 채팅을 열고,
+      에이전트가 FE·BE·인프라 소스를 직접 읽어 <b>가장 그럴듯한 원인 후보를 근거(file:line)와 함께</b> 짚고,
+      눈높이에 맞춰 상담한 뒤, 클릭 한 번으로 Lark·GitHub 티켓을 만듭니다.</p>
+    <p class="hint">👉 우하단의 <b>파란 버블</b>을 눌러 실제 진단 → 리포트 플로우를 체험해보세요 <span class="arrow">↘</span></p>
+  </div>
+</header>
+
+<!-- 시나리오 -->
+<section>
+  <div class="wrap">
+    <div class="kicker">User Scenarios · CS 관점</div>
+    <h2>최종 유저 시나리오</h2>
+    <p class="sec-sub">1차 대상은 코드를 못 읽는 사내 구성원(CS·운영·PM·세일즈). 핵심 가치는 "또 하나의 챗봇"이 아니라 <b>증상 → 코드 지점 연결</b>입니다.</p>
+    <div class="grid g2">
+      <div class="card"><h3>🧩 A. "이 화면이 안 떠요" — 실제 버그</h3>
+        <p>위젯이 라우트·콘솔에러·실패한 네트워크(500)·스크린샷을 자동 첨부 → 에이전트가 실패 엔드포인트를 BE 핸들러까지 추적 → 의심 지점(file:line)과 함께 쉬운 말로 설명 → 리포트.</p></div>
+      <div class="card"><h3>🤔 B. "원래 이런 거예요?" — How-to</h3>
+        <p>코드·문서를 읽고 "의도된 동작입니다"로 안내, 티켓 없이 종료. <b>비버그 문의를 걸러내는 CS 디플렉션.</b></p></div>
+      <div class="card"><h3>🛠️ C. 엔지니어 트리아지 — 엔지니어 모드</h3>
+        <p>file:line, 호출 스택 추론, 수정 제안까지. 리포트 시 기술 상세가 꽉 찬 티켓 생성.</p></div>
+      <div class="card"><h3>🙋 D. 휴먼 핸드오프 — 필수 안전장치</h3>
+        <p>확신도 낮음/불만족 시 "담당 엔지니어 연결" → Lark 채널 멘션. <b>자동화엔 항상 사람 탈출구.</b></p></div>
+    </div>
+    <div style="margin-top:18px">
+      <span class="tag good">모르면 모른다고 말한다</span>
+      <span class="tag good">확신도 게이팅</span>
+      <span class="tag good">중복 티켓 제거</span>
+      <span class="tag good">수집 정보 투명 공개</span>
+    </div>
+  </div>
+</section>
+
+<!-- 핵심 플로우 -->
+<section>
+  <div class="wrap">
+    <div class="kicker">End-to-end Flow</div>
+    <h2>증상에서 티켓까지</h2>
+    <p class="sec-sub">위젯이 정확한 "출발점"을 수집해주기 때문에 에이전트가 0에서 탐색하지 않습니다.</p>
+    <div class="flow">
+      <div class="step"><div class="n">01</div><h4>컨텍스트 수집</h4><p>라우트·콘솔·네트워크·스택·DOM·스크린샷</p></div>
+      <div class="conn">→</div>
+      <div class="step"><div class="n">02</div><h4>코드 탐색</h4><p>소스맵·라우트맵으로 후보 파일 → 레포 read-only 탐색</p></div>
+      <div class="conn">→</div>
+      <div class="step"><div class="n">03</div><h4>진단(JSON)</h4><p>가설·근거(file:line)·확신도·심각도</p></div>
+      <div class="conn">→</div>
+      <div class="step"><div class="n">04</div><h4>모드별 설명</h4><p>비개발자 비유 / 엔지니어 상세</p></div>
+      <div class="conn">→</div>
+      <div class="step"><div class="n">05</div><h4>리포트</h4><p>중복제거 후 Lark·GitHub 티켓 생성</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 아키텍처 -->
+<section>
+  <div class="wrap">
+    <div class="kicker">Architecture</div>
+    <h2>백엔드 · 프론트 구조</h2>
+    <p class="sec-sub">위젯 SDK(Shadow DOM 임베드) ↔ Gateway ↔ 멀티 에이전트 오케스트레이터 ↔ 레포 지식베이스.</p>
+    <div class="arch">
+      <div class="layer"><div class="node acc"><b>🪟 브라우저 위젯 SDK</b><small>React · Shadow DOM · 컨텍스트 수집기 · SSE</small></div></div>
+      <div class="down">↓ &nbsp;SSE/WS (대화 + 컨텍스트 스냅샷)</div>
+      <div class="layer"><div class="node"><b>Gateway / API</b><small>내부 SSO(OIDC) · 대화저장 · 스트리밍 · 레이트리밋</small></div></div>
+      <div class="down">↓ &nbsp;작업 큐 (Redis)</div>
+      <div class="layer">
+        <div class="node acc"><b>🤖 Agent Orchestrator</b><small>라우터→진단→설명→리포트 · Claude/Codex 교체형</small></div>
+        <div class="node warn"><b>📚 지식베이스</b><small>fe/ be/ infra/ (RO) + 코드 인덱스</small></div>
+      </div>
+      <div class="down">↓</div>
+      <div class="layer">
+        <div class="node"><b>🔗 Integrations</b><small>Lark · GitHub Issue/Project · 중복제거</small></div>
+        <div class="node"><b>🗄️ Store</b><small>Postgres · Object Storage</small></div>
+        <div class="node"><b>📊 Observability</b><small>트레이스 · 비용 · CS 지표</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FE 수집 -->
+<section>
+  <div class="wrap">
+    <div class="kicker">Frontend</div>
+    <h2>위젯 컨텍스트 수집기</h2>
+    <p class="sec-sub"><b>소스맵 복원 + React Fiber</b> 두 가지가 "증상 → FE 소스" 연결의 핵심입니다.</p>
+    <table>
+      <thead><tr><th>수집 항목</th><th>방법</th><th>코드 연결 가치</th></tr></thead>
+      <tbody>
+        <tr><td><b>라우트/URL</b></td><td class="mono">location + history hook</td><td>라우트→FE 컴포넌트 맵핑 출발점</td></tr>
+        <tr><td><b>콘솔 에러</b></td><td class="mono">console/onerror 후킹 + 링버퍼</td><td>스택트레이스</td></tr>
+        <tr><td><b>네트워크 실패</b></td><td class="mono">fetch/XHR monkeypatch</td><td>실패 엔드포인트→BE 핸들러</td></tr>
+        <tr><td><b>스택트레이스</b></td><td class="mono">에러 캡처 + sourcemap</td><td>원본 file:line 복원(prod sourcemap 있을 때 best-effort)</td></tr>
+        <tr><td><b>correlation id</b></td><td class="mono">응답 헤더 x-request-id / traceparent</td><td><b>이번 요청</b>을 서버 로그·트레이스로 연결 ← 결정적</td></tr>
+        <tr><td><b>DOM 선택</b></td><td class="mono">요소 피커</td><td>selector + outerHTML</td></tr>
+        <tr><td><b>React 컴포넌트</b></td><td class="mono">__reactFiber$ 읽기</td><td><b>컴포넌트→소스 파일 직접 맵핑</b></td></tr>
+        <tr><td><b>스크린샷 / 신원</b></td><td class="mono">html2canvas / SSO</td><td>시각 컨텍스트 · 리포터 식별</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- AI -->
+<section>
+  <div class="wrap">
+    <div class="kicker">AI Agent</div>
+    <h2>멀티 에이전트 + 모드 분리</h2>
+    <p class="sec-sub">진단은 구조화 JSON 하나, 렌더링만 모드별로 분기 → 쉬운 설명을 봐도 티켓엔 항상 풀 기술 상세.</p>
+    <div class="grid g4">
+      <div class="card"><h3><span class="num">1</span>라우터</h3><p>Haiku 4.5 · 분류/레포선정/즉시 첫응답. 빠르고 저가.</p></div>
+      <div class="card"><h3><span class="num">2</span>진단</h3><p>Sonnet 4.6 (난이도↑ Opus 4.8) · grep/read read-only 탐색. 근거 file:line 강제.</p></div>
+      <div class="card"><h3><span class="num">3</span>설명</h3><p>비개발자(비유·안심 톤) vs 엔지니어(근본원인·수정안) 렌더링.</p></div>
+      <div class="card"><h3><span class="num">4</span>리포트</h3><p>에러+라우트 해시로 중복검색 → 생성/링크.</p></div>
+    </div>
+
+    <div class="card" style="margin-top:18px;border-color:rgba(139,109,255,.4)">
+      <h3>🔌 에이전트 런타임 — 교체형 백엔드 (Claude · Codex)</h3>
+      <p>진단 에이전트의 "코드 읽는 두뇌"는 <b>공통 인터페이스</b> 뒤에 두고 백엔드를 갈아끼웁니다. 케이스 난이도·레포·비용으로 라우팅하거나, 둘을 <b>병렬로 돌려 교차검증</b> — 둘이 같은 file:line을 가리키면 확신도↑, 다르면 핸드오프.</p>
+      <div class="grid g2" style="margin-top:14px">
+        <div style="background:#0e1117;border:1px solid var(--line);border-radius:12px;padding:14px">
+          <b style="color:var(--acc)">🟣 Claude</b>
+          <p style="margin-top:5px;font-size:13.5px">Claude Code CLI(MVP) → Agent SDK(운영). 긴 컨텍스트·멀티홉 추론·프롬프트 캐싱·세션 재개. 어려운 케이스/대형 레포 주력.</p>
+        </div>
+        <div style="background:#0e1117;border:1px solid var(--line);border-radius:12px;padding:14px">
+          <b style="color:var(--good)">🟢 Codex</b>
+          <p style="margin-top:5px;font-size:13.5px">OpenAI Codex CLI(headless / exec). 빠른 코드 탐색·diff 친화. 교차검증 페어 또는 비용 절감 라우팅용.</p>
+        </div>
+      </div>
+      <p style="margin-top:12px;font-size:13px;color:var(--dim)">두 CLI 모두 같은 이미지에 설치 → <span class="mono">AGENT_BACKEND=claude|codex|dual</span> 환경변수로 선택. <b style="color:var(--sub)">MVP는 Claude 단일로 단순 시작, Codex 교차검증은 Phase 2.</b></p>
+      <p style="margin-top:10px;font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px">🔒 <b style="color:var(--sub)">결정</b>: <b>Claude Tag</b>은 아웃바운드 API·Lark 미지원이라 백엔드로 쓰지 않음. 대신 Symlesstalk이 만든 <b>티켓을 소비하는 느슨한 연결</b>로만 둠(향후 Lark 지원/API 개방 시 에스컬레이션 팀원으로 재검토).</p>
+    </div>
+
+    <div style="margin-top:18px">
+      <span class="tag">레포 읽기 전용</span>
+      <span class="tag">코드 주장엔 file:line 근거 강제</span>
+      <span class="tag">확신도 임계치로 CTA 게이팅</span>
+      <span class="tag">시크릿 값 스크럽</span>
+      <span class="tag">프롬프트 캐싱으로 멀티턴 비용↓</span>
+      <span class="tag good">프롬프트 인젝션 격리(untrusted-context)</span>
+      <span class="tag good">티켓 write는 사람 확인 뒤에만</span>
+      <span class="tag good">사용자 열람권한 모델(≠ 레포 read-only)</span>
+    </div>
+  </div>
+</section>
+
+<!-- 운영/배포 -->
+<section>
+  <div class="wrap">
+    <div class="kicker">Deploy · Operations</div>
+    <h2>Docker 패키징 & 운영</h2>
+    <p class="sec-sub">docker-compose 단위. 설치는 <span class="mono">&lt;script&gt;</span> 한 줄 + 어드민에서 레포/연동 설정. 내부 VPN/SSO 뒤 배치.</p>
+    <div class="grid g3">
+      <div class="card"><h3>📦 서비스 구성</h3><p>widget-cdn · api-gateway · <b>agent-worker(풀, Claude+Codex CLI 동봉)</b> · repo-sync · postgres · redis</p></div>
+      <div class="card"><h3>📌 버전 핀 (핵심 함정)</h3><p>에이전트는 "지금 배포돼 도는 코드"를 봐야 함. 위젯이 보낸 커밋 SHA 기준으로 reasoning 고정. main만 보면 오진.</p></div>
+      <div class="card"><h3>⚖️ 스케일링</h3><p>병목 = agent-worker. Redis 큐 + 워커 풀 + 큐깊이 오토스케일 + 웜풀.</p></div>
+    </div>
+    <div class="card" style="margin-top:18px;border-color:rgba(255,180,84,.35)">
+      <h3>⚙️ 에이전트 실행 — Claude · Codex 둘 다 이미지에 동봉</h3>
+      <p>같은 agent-worker 이미지에 <b>Claude Code CLI</b>와 <b>OpenAI Codex CLI</b>를 함께 설치하고, <span class="mono">AGENT_BACKEND</span> 값으로 선택합니다. <b>MVP는 Claude CLI headless 단일</b>로 단순하게 시작 — 운영에선 Claude를 <b>Agent SDK(프로그래매틱)</b>로 올려 스트리밍·세션 재개·동시성·프롬프트 캐싱을 직접 제어하고, Codex는 exec 모드 워커로 병렬 배치해 교차검증을 켭니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 로드맵 -->
+<section>
+  <div class="wrap">
+    <div class="kicker">Roadmap</div>
+    <h2>단계별 출시</h2>
+    <div class="road">
+      <div class="phase"><div class="ph">PHASE 0 · MVP</div><h4>2~3주</h4>
+        <ul><li>위젯(URL·스크린샷·콘솔에러 수동 수집)</li><li>Gateway + claude CLI headless</li><li>단일 레포(BE) · 비개발자 모드</li><li>GitHub Issue 단순 생성</li></ul></div>
+      <div class="phase"><div class="ph">PHASE 1</div><h4>연결 강화</h4>
+        <ul><li>스트리밍 + 진행 내레이션</li><li>요소 피커 + 소스맵 복원</li><li>2개 모드 · Lark 연동</li><li>티켓 중복 제거</li></ul></div>
+      <div class="phase"><div class="ph">PHASE 2</div><h4>스케일</h4>
+        <ul><li>멀티 레포 + 라우트/엔드포인트 맵</li><li>로그/인프라(Sentry·Datadog) 연동</li><li>Agent SDK 워커 풀 + 오토스케일</li><li>분석 대시보드</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 결정 -->
+<section style="border-bottom:none">
+  <div class="wrap">
+    <div class="decide">
+      <div class="kicker">Open Decisions</div>
+      <h2 style="margin-bottom:14px">확정이 필요한 결정들</h2>
+      <ol>
+        <li><b>티켓 1순위</b> — Lark vs GitHub Projects, 어디부터?</li>
+        <li>✅ <b>에이전트 백엔드</b> — <b>결정됨</b>: MVP는 Claude 직접 연동 단일, Codex 교차검증은 Phase 2. Claude Tag은 티켓 소비자로만.</li>
+        <li><b>호스트 앱 스택</b> — 붙일 사내 프론트가 React? (Fiber 기반 컴포넌트→소스 맵핑 가능)</li>
+        <li><b>런타임 로그 연동</b> — Sentry/Datadog/CloudWatch도 에이전트가 조회하게 할지?</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<footer>Symlesstalk · 사내 전용 코드 연결형 상담 에이전트 · 설계 프로토타입</footer>
+
+<!-- ================= LIVE WIDGET ================= -->
+<button id="launcher" onclick="togglePanel()" title="Symlesstalk 열기">
+  <span class="ping">1</span>
+  <svg viewBox="0 0 24 24" fill="none"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.6 1.4 4.9 3.6 6.4-.2 1-.7 2.3-1.4 3.2-.2.3 0 .7.4.6 1.8-.4 3.3-1.1 4.4-1.8 1 .2 2 .3 3 .3 5.5 0 10-3.8 10-8.5S17.5 3 12 3z" fill="#fff"/></svg>
+</button>
+
+<div id="panel">
+  <div class="ph-head">
+    <div class="top">
+      <div>
+        <div class="title"><span class="dot"></span>Symlesstalk</div>
+        <small>코드를 읽는 사내 상담 에이전트</small>
+      </div>
+      <button class="close" onclick="togglePanel()">✕</button>
+    </div>
+    <div class="modes">
+      <button id="m-easy" class="on" onclick="setMode('easy')">🙂 쉽게 설명</button>
+      <button id="m-eng" onclick="setMode('eng')">🛠️ 엔지니어 모드</button>
+    </div>
+  </div>
+
+  <div class="ctx">
+    <span class="cl">🔗 자동 첨부된 화면 정보</span>
+    <span class="chip mono">/admin/orders</span>
+    <span class="chip err">⚠ 콘솔 에러 1</span>
+    <span class="chip err">⚠ GET /api/orders → 500</span>
+    <span class="chip mono">req-id: 7f3a1c…</span>
+    <span class="chip x" onclick="this.remove()">🖼️ 스크린샷 ✕</span>
+  </div>
+
+  <div class="thread" id="thread"></div>
+
+  <div class="composer">
+    <input id="inp" placeholder="무엇이 이상한가요?" onkeydown="if(event.key==='Enter')sendMsg()" />
+    <button class="send" onclick="sendMsg()">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 12l16-8-6 16-3-7-7-1z" fill="#fff"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- report modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalBody">
+    <h3>🎫 티켓 미리보기</h3>
+    <small>생성 전에 내용을 수정할 수 있어요.</small>
+    <div class="field"><label>제목</label><input id="t-title" value="[주문목록] 특정 필터 조건에서 /api/orders 500 에러"></div>
+    <div class="field"><label>심각도</label>
+      <select id="t-sev"><option>P1 · High</option><option>P2 · Medium</option><option>P3 · Low</option></select></div>
+    <div class="field"><label>담당 팀</label>
+      <select id="t-team"><option>Backend · Orders</option><option>Frontend</option><option>Infra</option></select></div>
+    <div class="field"><label>연동</label>
+      <select id="t-dst"><option>GitHub Issue + Lark 알림</option><option>GitHub Project</option><option>Lark 티켓</option></select></div>
+    <div class="acts">
+      <button class="btn-no" onclick="closeModal()">취소</button>
+      <button class="btn-rep" onclick="createTicket()">티켓 생성</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let mode='easy';
+const thread=document.getElementById('thread');
+const panel=document.getElementById('panel');
+
+function togglePanel(){
+  panel.classList.toggle('show');
+  document.querySelector('#launcher .ping')?.remove();
+  if(panel.classList.contains('show') && thread.childElementCount===0) intro();
+}
+function setMode(m){
+  mode=m;
+  document.getElementById('m-easy').classList.toggle('on',m==='easy');
+  document.getElementById('m-eng').classList.toggle('on',m==='eng');
+}
+
+function add(html,who){
+  const d=document.createElement('div');
+  d.className='msg '+who;
+  d.innerHTML = (who==='bot'?'<div class="who">에이전트</div>':'') + '<div class="bubble">'+html+'</div>';
+  thread.appendChild(d);
+  thread.scrollTop=thread.scrollHeight;
+  return d;
+}
+
+function intro(){
+  add('안녕하세요! 화면에서 이상한 점이 있으면 알려주세요. 지금 보고 계신 화면 정보는 자동으로 첨부됐어요.', 'bot');
+  const qa=document.createElement('div');
+  qa.className='msg bot';
+  qa.innerHTML='<div class="qa">'+
+    '<button onclick="quick(\'주문 목록이 안 보여요\')">📋 데이터가 안 보여요</button>'+
+    '<button onclick="quick(\'버튼이 안 눌려요\')">🖱️ 버튼이 안 눌려요</button>'+
+    '<button onclick="quick(\'이거 원래 이런 동작인가요?\')">🤔 사용법 질문</button>'+
+    '</div>';
+  thread.appendChild(qa);
+}
+
+function quick(t){ document.getElementById('inp').value=t; sendMsg(); }
+
+function sendMsg(){
+  const inp=document.getElementById('inp');
+  const t=inp.value.trim(); if(!t) return;
+  add(t,'me'); inp.value='';
+  // remove quick-action block if present
+  diagnose(t);
+}
+
+function diagnose(userText){
+  // progress narration
+  const steps=['첨부된 화면 정보 확인 중','실패한 요청(/api/orders · req-id) 추적 중','관련 서버 코드 탐색 중','원인 후보 좁히는 중'];
+  const box=document.createElement('div');
+  box.className='msg bot';
+  box.innerHTML='<div class="who">에이전트</div><div class="bubble"><div class="steps">'+
+    steps.map((s,i)=>`<div class="s" id="st${i}"><span class="sp"></span>${s}</div>`).join('')+'</div></div>';
+  thread.appendChild(box); thread.scrollTop=thread.scrollHeight;
+
+  let i=0;
+  const t=setInterval(()=>{
+    if(i>0){const p=document.getElementById('st'+(i-1)); p.classList.add('done'); p.querySelector('.sp').textContent='✓';}
+    if(i<steps.length){ document.getElementById('st'+i).classList.add('on'); i++; }
+    else{ clearInterval(t); const last=document.getElementById('st'+(steps.length-1)); last.classList.add('done'); last.querySelector('.sp').textContent='✓';
+          setTimeout(()=>{ box.remove(); showDiagnosis(); }, 450); }
+  }, 750);
+}
+
+function showDiagnosis(){
+  let body;
+  if(mode==='eng'){
+    body = '주문 조회 핸들러에서 <b>필터 파라미터가 비어 있을 때</b> 비어있는 결과에 대한 처리가 없어 인덱스 접근 시 예외가 발생합니다.'+
+      '<div class="ev">be/app/services/order_service.py:142 → fetch_orders()</div>'+
+      '<div class="ev">be/app/api/orders.py:38 → 미검증 query param `status`</div>'+
+      '근본 원인: <span class="mono">status=\'\'</span> 일 때 <span class="mono">orders[0]</span> 접근 → IndexError → 500. '+
+      '제안: 빈 결과 가드 추가 + status enum 검증.';
+  } else {
+    body = '주문을 불러오는 <b>서버 기능에서 오류</b>가 났어요. 특정 필터 조건(상태값이 비어있는 경우)일 때 데이터를 못 찾으면 멈춰버리는 버그로 보입니다. '+
+      '화면 잘못이 아니라 서버 쪽 처리 문제예요.'+
+      '<div class="ev">의심 지점: 주문 조회 기능 (order_service)</div>';
+  }
+  const d=add(body,'bot');
+  const diag=document.createElement('div');
+  diag.className='diag';
+  diag.innerHTML='<div style="font-size:11.5px;color:var(--warn);margin-bottom:7px">⚠ 확정 아님 · 가장 그럴듯한 <b>원인 후보</b>입니다. 정확한 원인은 서버 로그(req-id)로 확인 필요.</div>'+
+    '<div class="conf">확신도 <div class="bar"><i id="confbar"></i></div> 82% <span class="sev high">P1 · High</span></div>'+
+    '<div class="report-cta">'+
+    '<button class="btn-rep" onclick="openModal()">🎫 엔지니어에게 리포트</button>'+
+    '<button class="btn-no" onclick="handoff()">🙋 담당자 연결</button>'+
+    '</div>';
+  d.querySelector('.bubble').appendChild(diag);
+  setTimeout(()=>document.getElementById('confbar').style.width='82%',60);
+  thread.scrollTop=thread.scrollHeight;
+}
+
+function handoff(){ add('Orders 백엔드 담당 엔지니어에게 Lark로 연결해드릴게요. 잠시만요! 🙋', 'bot'); }
+
+// modal
+const modalBg=document.getElementById('modalBg');
+function openModal(){ modalBg.classList.add('show'); }
+function closeModal(){ modalBg.classList.remove('show'); }
+function createTicket(){
+  const title=document.getElementById('t-title').value;
+  const sev=document.getElementById('t-sev').value;
+  const dst=document.getElementById('t-dst').value;
+  closeModal();
+  const id='ORD-' + (1000 + Math.floor((title.length*7)%900));
+  add('티켓을 만들었어요! ✅', 'bot');
+  const d=add('', 'bot');
+  d.querySelector('.bubble').innerHTML=
+    '<div class="ticketed">🎫 <a href="#" onclick="return false">#'+id+'</a> · '+sev+'<br>'+
+    '<span style="color:var(--sub)">'+dst+'</span><br>'+
+    '<span style="color:var(--sub);font-size:12px">진단 근거·스크린샷·콘솔/네트워크 로그가 함께 첨부되었습니다.</span></div>';
+}
+</script>
+</body>
+</html>
